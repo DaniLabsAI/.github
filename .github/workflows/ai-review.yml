@@ -77,4 +77,10 @@ jobs:
           AI_REVIEW_MODEL: ${{ inputs.model }}
           AI_REVIEW_REVIEWERS: ${{ inputs.reviewers }}
           AI_REVIEW_MAX_WAIT_MINUTES: ${{ inputs.max-wait-minutes }}
-        run: python3 -I "$GITHUB_WORKSPACE/.ai-review-tool/ai-review/review.py"
+        run: |
+          tool="$GITHUB_WORKSPACE/.ai-review-tool/ai-review/review.py"
+          if [ ! -f "$tool" ]; then
+            echo "::notice::AI review code not found at DaniLabsAI/.github@${{ inputs.tool-ref }}; skipping"
+            exit 0
+          fi
+          python3 -I "$tool"

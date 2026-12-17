@@ -13,5 +13,8 @@ permissions:
 jobs:
   ai-review:
     uses: ./.github/workflows/ai-review.yml
+    with:
+      # This repository reviews itself with the reviewer code from the PR.
+      tool-ref: ${{ github.event.pull_request.head.sha }}
     secrets:
       DANI_REVIEW_API_KEY: ${{ secrets.DANI_REVIEW_API_KEY }}
