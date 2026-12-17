@@ -1,0 +1,80 @@
+# Reusable AI pull request review, powered by DaniLabs' own GLM inference.
+# Call it from each repository with workflow-templates/ai-review.yml.
+# How it works and how to tune it: ai-review/README.md
+name: AI review
+
+on:
+  workflow_call:
+    inputs:
+      base-url:
+        description: DaniLabs GLM API base URL (the Batch API lives under it).
+        type: string
+        default: https://api.danilabs.ai/glm/v1
+      model:
+        type: string
+        default: zai-org/GLM-5.3-Flash
+      reviewers:
+        description: Comma-separated reviewer roles from ai-review/prompts.
+        type: string
+        default: bugs-diff,bugs-context,security,compat,rules
+      max-wait-minutes:
+        description: How long to wait for spare capacity before giving up quietly (keep under 55; the job times out at 60).
+        type: number
+        default: 40
+      runs-on:
+        type: string
+        default: ubuntu-24.04
+      tool-ref:
+        description: Ref of DaniLabsAI/.github to take the reviewer code and prompts from.
+        type: string
+        default: main
+    secrets:
+      DANI_REVIEW_API_KEY:
+        description: API key of the internal "PR review" account (a background owner).
+        required: false
+
+jobs:
+  review:
+    # Same-repository PRs only: fork PRs get no secrets, and we never run PR code.
+    if: >-
+      github.event_name == 'pull_request'
+      && !github.event.pull_request.draft
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.type != 'Bot'
+      && !contains(github.event.pull_request.labels.*.name, 'skip-ai-review')
+    runs-on: ${{ inputs.runs-on }}
+    timeout-minutes: 60  # keep above max-wait-minutes
+    permissions:
+      contents: read
+      pull-requests: write
+    concurrency:
+      group: ai-review-${{ github.repository }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - name: Check out the pull request (read only, never executed)
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+          path: pr
+
+      - name: Check out the reviewer
+        uses: actions/checkout@v6
+        with:
+          repository: DaniLabsAI/.github
+          ref: ${{ inputs.tool-ref }}
+          sparse-checkout: ai-review
+          persist-credentials: false
+          path: .ai-review-tool
+
+      - name: Review
+        working-directory: pr
+        env:
+          DANI_REVIEW_API_KEY: ${{ secrets.DANI_REVIEW_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          AI_REVIEW_BASE_URL: ${{ inputs.base-url }}
+          AI_REVIEW_MODEL: ${{ inputs.model }}
+          AI_REVIEW_REVIEWERS: ${{ inputs.reviewers }}
+          AI_REVIEW_MAX_WAIT_MINUTES: ${{ inputs.max-wait-minutes }}
+        run: python3 -I "$GITHUB_WORKSPACE/.ai-review-tool/ai-review/review.py"

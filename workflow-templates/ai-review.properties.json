@@ -1,0 +1,6 @@
+{
+  "name": "AI review",
+  "description": "Advisory pull request review on DaniLabs' own GLM inference, using spare capacity only.",
+  "iconName": "octicon code-review",
+  "categories": ["Automation"]
+}

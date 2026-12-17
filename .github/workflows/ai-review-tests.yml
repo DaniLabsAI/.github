@@ -1,0 +1,21 @@
+name: AI review tests
+
+on:
+  pull_request:
+    paths: ["ai-review/**", ".github/workflows/ai-review*.yml"]
+  push:
+    branches: [main]
+    paths: ["ai-review/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s ai-review -p 'test_*.py' -v
